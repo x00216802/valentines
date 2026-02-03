@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Valentine?</title>
+  <style>
+    body {
+      margin: 0;
+      background: #fff;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color: #111;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .wrap {
+      width: min(720px, 100%);
+      display: grid;
+      gap: 18px;
+      justify-items: center;
+    }
+
+    /* Slideshow now resizes height to each image (no crop, no side bars) */
+    .slideshow {
+      width: 100%;
+      max-width: 720px;
+      border-radius: 16px;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid #e9e9e9;
+      background: transparent;
+      height: 420px;              /* JS will override per image */
+      transition: height 250ms ease;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 450ms ease;
+      display: grid;
+      place-items: center;
+    }
+
+    .slide.active { opacity: 1; }
+
+    .slide img {
+      width: 100%;
+      height: auto;               /* key: natural height */
+      max-height: 70vh;           /* stops huge tall images */
+      display: block;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 42px);
+      font-weight: 800;
+      letter-spacing: -0.6px;
+      text-align: center;
+    }
+
+    .btnRow {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      position: relative;
+      min-height: 60px; /* room for runaway */
+    }
+
+    button {
+      padding: 12px 20px;
+      border-radius: 12px;
+      border: 1px solid #ddd;
+      background: #fff;
+      font-weight: 700;
+      font-size: 16px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0,0,0,.06);
+      user-select: none;
+    }
+
+    #noBtn {
+      position: relative;
+    }
+
+    /* ===== Rose build animation ===== */
+    .result {
+      display: none;
+      width: 100%;
+      justify-items: center;
+      gap: 10px;
+    }
+
+    .roseStage {
+      width: 220px;
+      height: 260px;
+      position: relative;
+      margin-top: 8px;
+    }
+
+    .petal {
+      position: absolute;
+      left: 50%;
+      top: 72px;
+      width: 72px;
+      height: 92px;
+      background: #e11d48;
+      border-radius: 70% 70% 60% 60%;
+      transform-origin: 50% 90%;
+      opacity: 0;
+      transform: translateX(-50%) scale(0.2) rotate(0deg);
+      box-shadow: 0 12px 28px rgba(225,29,72,.20);
+    }
+
+    .petal.inner {
+      width: 54px;
+      height: 70px;
+      background: #be123c;
+      top: 84px;
+      box-shadow: 0 10px 24px rgba(190,18,60,.20);
+    }
+
+    .stem {
+      position: absolute;
+      left: 50%;
+      top: 140px;
+      width: 10px;
+      height: 0px;
+      background: #16a34a;
+      transform: translateX(-50%);
+      border-radius: 10px;
+      opacity: 0;
+    }
+
+    .leaf {
+      position: absolute;
+      width: 44px;
+      height: 22px;
+      background: #22c55e;
+      border-radius: 44px 44px 44px 0;
+      opacity: 0;
+      transform: scale(0.2);
+      transform-origin: 0% 50%;
+    }
+
+    .leaf.left {
+      left: calc(50% - 8px);
+      top: 185px;
+      transform: translateX(-50%) rotate(210deg) scale(0.2);
+    }
+
+    .leaf.right {
+      left: calc(50% + 8px);
+      top: 200px;
+      transform: translateX(-50%) rotate(330deg) scale(0.2);
+    }
+
+    .caption {
+      font-size: 14px;
+      color: #444;
+      text-align: center;
+    }
+
+    .build .petal { animation: petalIn 450ms ease forwards; }
+    .build .stem  { animation: stemGrow 650ms ease forwards; }
+    .build .leaf  { animation: leafIn 420ms ease forwards; }
+
+    @keyframes petalIn {
+      0%   { opacity: 0; transform: translateX(-50%) scale(0.15) rotate(var(--rot)); }
+      100% { opacity: 1; transform: translateX(-50%) scale(1) rotate(var(--rot)); }
+    }
+
+    @keyframes stemGrow {
+      0%   { opacity: 0; height: 0px; }
+      100% { opacity: 1; height: 110px; }
+    }
+
+    @keyframes leafIn {
+      0%   { opacity: 0; transform: translateX(-50%) rotate(var(--leafrot)) scale(0.2); }
+      100% { opacity: 1; transform: translateX(-50%) rotate(var(--leafrot)) scale(1); }
+    }
+
+    /* ===== Rose emoji rain ===== */
+    .rain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      display: none;
+    }
+
+    .drop {
+      position: absolute;
+      top: -40px;
+      font-size: 22px;
+      animation: fall linear forwards;
+    }
+
+    @keyframes fall {
+      to { transform: translateY(110vh) rotate(20deg); opacity: 0; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="slideshow" id="slideshow"></div>
+
+    <h1>Will you be my valentine?</h1>
+
+    <div class="btnRow" id="btnRow">
+      <button id="yesBtn">Yes</button>
+      <button id="noBtn">No</button>
+    </div>
+
+    <div class="result" id="result">
+      <div class="roseStage" id="roseStage" aria-label="rose animation">
+        <div class="petal" style="--rot:-28deg; animation-delay: 0ms;"></div>
+        <div class="petal" style="--rot: 28deg; animation-delay: 120ms;"></div>
+        <div class="petal" style="--rot:-58deg; animation-delay: 240ms;"></div>
+        <div class="petal" style="--rot: 58deg; animation-delay: 360ms;"></div>
+
+        <div class="petal inner" style="--rot:-18deg; animation-delay: 520ms;"></div>
+        <div class="petal inner" style="--rot: 18deg; animation-delay: 640ms;"></div>
+        <div class="petal inner" style="--rot:  0deg; animation-delay: 760ms;"></div>
+
+        <div class="stem" style="animation-delay: 860ms;"></div>
+        <div class="leaf left"  style="--leafrot:210deg; animation-delay: 980ms;"></div>
+        <div class="leaf right" style="--leafrot:330deg; animation-delay: 1120ms;"></div>
+      </div>
+
+      <div class="caption">Yay 🌹</div>
+    </div>
+  </div>
+
+  <div class="rain" id="rain"></div>
+
+  <script>
+    // ====== SLIDESHOW ======
+    // Put these files beside index.html (or change paths)
+    const slides = [
+      "figs/IMG_1.jpeg",
+      "figs/IMG_2.jpeg",
+      "figs/IMG_3.jpeg",
+      "figs/IMG_4.jpeg",
+      "figs/IMG_5.jpeg",
+      "figs/IMG_6.jpeg",
+      "figs/IMG_7.jpeg",
+      "figs/IMG_8.jpeg",
+      "figs/IMG_9.jpeg",
+      "figs/IMG_10.gif"
+    ]; 
+
+    const slideshow = document.getElementById("slideshow");
+
+    const slideEls = slides.map((src, i) => {
+      const s = document.createElement("div");
+      s.className = "slide" + (i === 0 ? " active" : "");
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = `Slide ${i + 1}`;
+      s.appendChild(img);
+      slideshow.appendChild(s);
+      return s;
+    });
+
+    function resizeSlideshowToActive() {
+      const active = slideshow.querySelector(".slide.active img");
+      if (!active) return;
+
+      requestAnimationFrame(() => {
+        const h = active.getBoundingClientRect().height;
+        if (h > 0) slideshow.style.height = h + "px";
+      });
+    }
+
+    // Resize on image load + window resize
+    slideEls.forEach(slide => {
+      const img = slide.querySelector("img");
+      img.addEventListener("load", resizeSlideshowToActive);
+    });
+    window.addEventListener("resize", resizeSlideshowToActive);
+
+    let cur = 0;
+    setInterval(() => {
+      slideEls[cur].classList.remove("active");
+      cur = (cur + 1) % slideEls.length;
+      slideEls[cur].classList.add("active");
+      resizeSlideshowToActive();
+    }, 2200);
+
+    // initial sizing in case first image is cached
+    resizeSlideshowToActive();
+
+    // ====== RUNAWAY NO BUTTON ======
+    const noBtn = document.getElementById("noBtn");
+    const btnRow = document.getElementById("btnRow");
+
+    function moveNoAway() {
+      const rowRect = btnRow.getBoundingClientRect();
+      const btnRect = noBtn.getBoundingClientRect();
+
+      const pad = 6;
+      const maxX = rowRect.width - btnRect.width - pad * 2;
+      const maxY = rowRect.height - btnRect.height - pad * 2;
+
+      const x = pad + Math.random() * Math.max(0, maxX);
+      const y = pad + Math.random() * Math.max(0, maxY);
+
+      noBtn.style.position = "absolute";
+      noBtn.style.left = x + "px";
+      noBtn.style.top = y + "px";
+    }
+
+    noBtn.addEventListener("mouseenter", moveNoAway);
+    noBtn.addEventListener("pointerenter", moveNoAway);
+    noBtn.addEventListener("touchstart", (e) => { e.preventDefault(); moveNoAway(); }, { passive: false });
+    noBtn.addEventListener("click", (e) => { e.preventDefault(); moveNoAway(); });
+
+    // ====== YES → ROSE BUILD + EMOJI RAIN ======
+    const yesBtn = document.getElementById("yesBtn");
+    const result = document.getElementById("result");
+    const roseStage = document.getElementById("roseStage");
+
+    const rain = document.getElementById("rain");
+    function startRoseRain() {
+      rain.style.display = "block";
+      const count = 40;
+
+      for (let i = 0; i < count; i++) {
+        const d = document.createElement("div");
+        d.className = "drop";
+        d.textContent = "🌹";
+        d.style.left = (Math.random() * 100) + "vw";
+        d.style.animationDuration = (1.6 + Math.random() * 1.4) + "s";
+        d.style.animationDelay = (Math.random() * 0.6) + "s";
+        d.style.fontSize = (18 + Math.random() * 18) + "px";
+        rain.appendChild(d);
+        d.addEventListener("animationend", () => d.remove());
+      }
+
+      setTimeout(() => { rain.style.display = "none"; }, 2600);
+    }
+
+    yesBtn.addEventListener("click", () => {
+      noBtn.style.display = "none";
+      yesBtn.disabled = true;
+      yesBtn.style.opacity = 0.9;
+
+      result.style.display = "grid";
+      roseStage.classList.add("build");
+
+      startRoseRain();
+    });
+  </script>
+</body>
+</html>
